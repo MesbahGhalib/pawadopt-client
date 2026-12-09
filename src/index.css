@@ -4,6 +4,26 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer components {
+  .paw-button {
+    @apply inline-flex min-w-0 items-center justify-center gap-2 rounded-xl border border-transparent bg-surface-low font-semibold leading-5 text-ink transition-colors;
+    text-align: center;
+  }
+  :where(.dark) .paw-button { @apply bg-slate-800 text-slate-100; }
+  .paw-button-md { @apply min-h-11 px-4 py-2; }
+  .paw-button-sm { @apply min-h-10 px-3 py-2 text-sm; }
+  .paw-button svg { @apply shrink-0; }
+  .paw-button-bordered { @apply border-outline bg-transparent hover:bg-surface-low; }
+  .paw-button-light { @apply bg-transparent hover:bg-surface-low; }
+  .paw-button-flat { @apply hover:bg-surface-high; }
+  .paw-button-danger { @apply text-red-800; }
+  :where(.dark) .paw-button-bordered { @apply border-slate-700 bg-transparent hover:bg-slate-800; }
+  :where(.dark) .paw-button-light { @apply bg-transparent hover:bg-slate-800; }
+  :where(.dark) .paw-button-flat { @apply hover:bg-slate-700; }
+  :where(.dark) .paw-button-danger { @apply text-red-300; }
+  .paw-button:disabled, .paw-button[aria-disabled="true"] { @apply cursor-not-allowed opacity-60; }
+}
+
 :root {
   color: #0b1c30;
   background: #f8f9ff;
@@ -32,4 +52,20 @@ body {
 
 .focus-glow:focus {
   box-shadow: 0 0 0 4px rgba(0, 107, 95, 0.12);
+}
+
+.dark :where(.text-primary) { color: #73dfcb; }
+.dark :where(.text-secondary) { color: #ffb58c; }
+.dark :where(.text-muted) { color: #cbd5e1; }
+
+:where(a, button, input, select, textarea, summary):focus-visible {
+  outline: 2px solid #006b5f;
+  outline-offset: 3px;
+}
+.dark :where(a, button, input, select, textarea, summary):focus-visible {
+  outline-color: #73dfcb;
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }

@@ -11,7 +11,7 @@ const useAxiosSecure = () => {
     const id = axiosSecure.interceptors.response.use(
       (response) => response,
       async (error) => {
-        if (error.response?.status === 401 || error.response?.status === 403) {
+        if (error.response?.status === 401) {
           await logOut();
           navigate("/login");
         }

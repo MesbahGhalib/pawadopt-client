@@ -1,4 +1,4 @@
-import { Button } from "@heroui/react";
+import Button from "../components/Button";
 import {
   Activity,
   BadgeDollarSign,
@@ -9,8 +9,9 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import toast from "react-hot-toast";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import useAxiosSecure from "../hooks/useAxiosSecure";
 import useAuth from "../hooks/useAuth";
 
@@ -21,31 +22,45 @@ const vaccinationOptions = ["Fully vaccinated", "Partially vaccinated", "Not vac
 
 const AddPet = () => {
   const [submitting, setSubmitting] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [imageUrl, setImageUrl] = useState("");
+  const [formError, setFormError] = useState("");
   const { user } = useAuth();
   const axiosSecure = useAxiosSecure();
   const navigate = useNavigate();
+  const [search] = useSearchParams();
+  const workspaceId = search.get("workspace");
+  const memberships = useQuery({
+    queryKey: ["listing-workspaces", user?.uid], enabled: Boolean(workspaceId && user?.uid),
+    queryFn: async ({ signal }) => (await axiosSecure.get("/shelters/teams", { signal })).data,
+  });
+  const workspace = memberships.data?.find(({ id, role }) => id === workspaceId && role !== "invited");
+  const listingsPath = workspaceId ? "/dashboard/my-listings?workspace=" + encodeURIComponent(workspaceId) : "/dashboard/my-listings";
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (workspaceId && !workspace) return;
+    setFormError("");
     setSubmitting(true);
 
     const form = event.currentTarget;
     const formData = new FormData(form);
     const petData = Object.fromEntries(formData.entries());
+    if (workspaceId) petData.workspaceId = workspaceId;
 
     try {
       const { data } = await axiosSecure.post("/pets", petData);
 
       if (data.insertedId) {
         toast.success("Pet listing added successfully");
-        navigate("/dashboard/my-listings");
+        navigate(listingsPath);
         return;
       }
 
       toast.success("Pet listing saved");
-      navigate("/dashboard/my-listings");
+      navigate(listingsPath);
     } catch (error) {
-      toast.error(error.response?.data?.message || "Failed to add pet listing");
+      setFormError(error.response?.data?.message || "Failed to add pet listing");
     } finally {
       setSubmitting(false);
     }
@@ -69,8 +84,7 @@ const AddPet = () => {
             Create a new adoption listing
           </h1>
           <p className="mt-3 max-w-2xl text-muted dark:text-slate-300">
-            Add clear details, a hosted image URL, and care information so adopters can request
-            responsibly.
+            {workspaceId ? workspace ? "Publishing to " + workspace.name : "Checking your shelter access…" : "Publishing to your personal listings."}
           </p>
         </div>
 
@@ -80,18 +94,25 @@ const AddPet = () => {
               <Image className="h-5 w-5" />
             </span>
             <p className="text-sm font-semibold leading-6 text-muted dark:text-slate-300">
-              Host pet images on imgbb or postimage, then paste the direct image URL here.
+              Upload a JPEG, PNG or WebP image under 2 MB, or paste a photo URL.
             </p>
           </div>
         </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="grid gap-6">
+      {workspaceId && !workspace && !memberships.isPending && <p role="alert" className="mb-4">This shelter could not be verified. Open the listing form again from Shelter Teams.</p>}
+      <form onSubmit={handleSubmit} onReset={() => { setImageUrl(""); setFormError(""); }} className="grid gap-6">
         <div className="grid gap-5 md:grid-cols-2">
           <label>
             <FieldLabel icon={PawPrint}>Pet Name</FieldLabel>
             <input name="petName" required placeholder="Milo" className={inputClass} />
           </label>
+          {imageUrl && /^https?:\/\//i.test(imageUrl) && (
+            <div className="space-y-2">
+              <img src={imageUrl} alt="Pet photo preview" className="h-36 w-full rounded-xl border border-outline object-cover sm:max-w-xs" />
+              <button type="button" onClick={() => setImageUrl("")} className="min-h-10 font-semibold text-primary underline">Remove photo</button>
+            </div>
+          )}
 
           <label>
             <FieldLabel icon={PawPrint}>Species</FieldLabel>
@@ -137,9 +158,30 @@ const AddPet = () => {
               name="imageUrl"
               type="url"
               required
+              value={imageUrl}
+              onChange={(event) => setImageUrl(event.target.value)}
               placeholder="https://i.ibb.co/example/pet.jpg"
               className={inputClass}
             />
+          </label>
+          <label>
+            <FieldLabel icon={Image}>Upload pet photo</FieldLabel>
+            <input type="file" accept="image/jpeg,image/png,image/webp" disabled={uploading} className={inputClass}
+              onChange={async (event) => {
+                const file = event.target.files?.[0];
+                if (!file) return;
+                if (file.size > 2097152) return toast.error("Choose an image under 2 MB.");
+                setUploading(true);
+                try {
+                  const { data } = await axiosSecure.post("/pet-photos", file, { headers: { "Content-Type": file.type } });
+                  setImageUrl(new URL(data.path, axiosSecure.defaults.baseURL).href);
+                } catch (failure) {
+                  toast.error(failure.response?.data?.message || "Could not upload this photo.");
+                } finally {
+                  setUploading(false);
+                }
+              }} />
+            {uploading && <span role="status">Uploading photo…</span>}
           </label>
 
           <label>
@@ -206,11 +248,12 @@ const AddPet = () => {
           <Button type="reset" variant="bordered" className="rounded-2xl border-outline font-bold text-muted">
             Reset
           </Button>
-          <Button type="submit" isLoading={submitting} className="rounded-2xl bg-primary px-8 font-black text-white">
+          <Button type="submit" isLoading={submitting} isDisabled={uploading || Boolean(workspaceId && !workspace)} className="rounded-2xl bg-primary px-8 font-black text-white">
             Add Pet
           </Button>
         </div>
       </form>
+      {formError && <p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-red-800 dark:bg-red-950 dark:text-red-200">{formError}</p>}
     </div>
   );
 };

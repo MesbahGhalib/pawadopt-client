@@ -1,15 +1,13 @@
-import { heroui } from '@heroui/react';
-
 /** @type {import('tailwindcss').Config} */
 export default {
-  content: ['./index.html', './src/**/*.{js,jsx}', './node_modules/@heroui/theme/dist/**/*.{js,ts,jsx,tsx}'],
+  content: ['./index.html', './src/**/*.{js,jsx,ts,tsx}'],
   darkMode: 'class',
   theme: {
     extend: {
       colors: {
         primary: '#006b5f',
         'primary-soft': '#14b8a6',
-        secondary: '#fd761a',
+        secondary: '#a83a0a',
         surface: '#f8f9ff',
         'surface-low': '#eff4ff',
         'surface-high': '#dce9ff',
@@ -26,22 +24,4 @@ export default {
       },
     },
   },
-  plugins: [
-    heroui({
-      themes: {
-        light: {
-          colors: {
-            primary: { DEFAULT: '#006b5f', foreground: '#ffffff' },
-            secondary: { DEFAULT: '#fd761a', foreground: '#ffffff' },
-          },
-        },
-        dark: {
-          colors: {
-            primary: { DEFAULT: '#006b5f', foreground: '#ffffff' },
-            secondary: { DEFAULT: '#fd761a', foreground: '#ffffff' },
-          },
-        },
-      },
-    }),
-  ],
 };

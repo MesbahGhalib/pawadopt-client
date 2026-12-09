@@ -1,4 +1,4 @@
-import { Button } from "@heroui/react";
+import Button from "../components/Button";
 import { Chrome, Image, Lock, Mail, PawPrint, User } from "lucide-react";
 import { useMemo, useState } from "react";
 import toast from "react-hot-toast";
@@ -6,15 +6,18 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import axiosPublic from "../api/axiosPublic";
 import useAuth from "../hooks/useAuth";
 import authErrorMessage from "../utils/authErrorMessage";
+import { returnLocation } from "../utils/returnLocation";
 
 const Register = () => {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [visible, setVisible] = useState(false);
+  const [formError, setFormError] = useState("");
   const { createUser, googleLogin, updateUserProfile } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const from = location.state?.from?.pathname || "/";
+  const from = returnLocation(location.state?.from);
 
   const rules = useMemo(
     () => ({
@@ -27,14 +30,13 @@ const Register = () => {
   );
 
   const saveUserAndJwt = async (firebaseUser) => {
-    const userInfo = {
-      email: firebaseUser.email,
+    const idToken = await firebaseUser.getIdToken(true);
+
+    await axiosPublic.post("/jwt", {
+      idToken,
       name: firebaseUser.displayName,
       photoURL: firebaseUser.photoURL,
-    };
-
-    await axiosPublic.post("/users", userInfo);
-    await axiosPublic.post("/jwt", userInfo);
+    });
   };
 
   const validatePassword = () => {
@@ -47,10 +49,11 @@ const Register = () => {
 
   const handleRegister = async (event) => {
     event.preventDefault();
+    setFormError("");
     const validationError = validatePassword();
 
     if (validationError) {
-      toast.error(validationError);
+      setFormError(validationError);
       return;
     }
 
@@ -64,16 +67,12 @@ const Register = () => {
     try {
       const result = await createUser(email, password);
       await updateUserProfile({ displayName: name, photoURL });
-      const updatedUser = {
-        email: result.user.email,
-        displayName: name,
-        photoURL,
-      };
-      await saveUserAndJwt(updatedUser);
+      await result.user.reload();
+      await saveUserAndJwt(result.user);
       toast.success("Account created successfully");
       navigate(from, { replace: true });
     } catch (error) {
-      toast.error(authErrorMessage(error));
+      setFormError(authErrorMessage(error));
     } finally {
       setSubmitting(false);
     }
@@ -81,6 +80,7 @@ const Register = () => {
 
   const handleGoogleRegister = async () => {
     setSubmitting(true);
+    setFormError("");
 
     try {
       const result = await googleLogin();
@@ -88,7 +88,7 @@ const Register = () => {
       toast.success("Account ready with Google");
       navigate(from, { replace: true });
     } catch (error) {
-      toast.error(authErrorMessage(error));
+      setFormError(authErrorMessage(error));
     } finally {
       setSubmitting(false);
     }
@@ -133,7 +133,7 @@ const Register = () => {
             <span className="mb-2 block text-sm font-bold">Email Address</span>
             <span className="relative block">
               <Mail className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-outline" />
-              <input name="email" type="email" required placeholder="you@example.com" className={inputClass} />
+              <input name="email" type="email" autoComplete="username" required placeholder="you@example.com" className={inputClass} />
             </span>
           </label>
 
@@ -151,7 +151,8 @@ const Register = () => {
               <span className="relative block">
                 <Lock className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-outline" />
                 <input
-                  type="password"
+                  type={visible ? "text" : "password"}
+                  autoComplete="new-password"
                   required
                   placeholder="Password"
                   value={password}
@@ -166,7 +167,8 @@ const Register = () => {
               <span className="relative block">
                 <Lock className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-outline" />
                 <input
-                  type="password"
+                  type={visible ? "text" : "password"}
+                  autoComplete="new-password"
                   required
                   placeholder="Confirm password"
                   value={confirmPassword}
@@ -184,6 +186,8 @@ const Register = () => {
             <Rule active={rules.match} label="Passwords match" />
           </div>
 
+          <button type="button" aria-pressed={visible} onClick={() => setVisible(!visible)} className="min-h-10 text-sm font-semibold text-primary">{visible ? "Hide passwords" : "Show passwords"}</button>
+          {formError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950 dark:text-red-200">{formError}</p>}
           <Button
             type="submit"
             isLoading={submitting}

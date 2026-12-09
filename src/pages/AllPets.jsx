@@ -1,227 +1,82 @@
-import { Button } from "@heroui/react";
-import { motion } from "framer-motion";
-import { Filter, PawPrint, Search, SlidersHorizontal, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
-import toast from "react-hot-toast";
-import { useNavigate } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import { useSearchParams } from "react-router-dom";
 import axiosPublic from "../api/axiosPublic";
-import LoadingSpinner from "../components/LoadingSpinner";
 import PetCard from "../components/PetCard";
-import SectionHeader from "../components/SectionHeader";
-import useAuth from "../hooks/useAuth";
+import LoadingSpinner from "../components/LoadingSpinner";
+import { primaryCardAction, secondaryCardAction } from "../components/cardActions";
 
-const speciesOptions = ["Dog", "Cat", "Bird", "Rabbit", "Fish", "Other"];
+const species = ["Dog", "Cat", "Bird", "Rabbit", "Fish", "Other"];
+const statuses = [["available", "Available"], ["reserved", "Reserved"], ["adopted", "Adopted"], ["all", "All statuses"]];
+const sorting = [["newest", "Newest"], ["fee-asc", "Lowest fee"], ["fee-desc", "Highest fee"], ["name-asc", "Name A–Z"]];
+const field = "min-h-12 min-w-0 w-full rounded-xl border border-outline bg-white px-3 dark:bg-slate-950";
+const keys = ["search", "area", "species", "status", "sort"];
 
-const sortOptions = [
-  { label: "Newest First", value: "newest" },
-  { label: "Fee Low to High", value: "fee-asc" },
-  { label: "Fee High to Low", value: "fee-desc" },
-  { label: "Name A to Z", value: "name-asc" },
-];
-
-const AllPets = () => {
-  const [pets, setPets] = useState([]);
-  const [search, setSearch] = useState("");
-  const [species, setSpecies] = useState("all");
-  const [sort, setSort] = useState("newest");
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const { user, loading: authLoading } = useAuth();
-  const navigate = useNavigate();
-
-  const queryParams = useMemo(() => {
-    const params = new URLSearchParams();
-
-    if (search.trim()) {
-      params.set("search", search.trim());
-    }
-
-    if (species !== "all") {
-      params.set("species", species);
-    }
-
-    if (sort !== "newest") {
-      params.set("sort", sort);
-    }
-
-    return params.toString();
-  }, [search, species, sort]);
-
-  useEffect(() => {
-    const controller = new AbortController();
-
-    const loadPets = async () => {
-      setLoading(true);
-      setError("");
-
-      try {
-        const endpoint = queryParams ? `/pets?${queryParams}` : "/pets";
-        const { data } = await axiosPublic.get(endpoint, {
-          signal: controller.signal,
-        });
-        setPets(data);
-      } catch (err) {
-        if (err.name !== "CanceledError") {
-          setError(err.response?.data?.message || "Pets could not be loaded right now.");
-        }
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    const timer = setTimeout(loadPets, 350);
-
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [queryParams]);
-
-  const handleAdoptNow = (pet) => {
-    const target = `/pets/${pet._id}`;
-
-    if (authLoading) {
-      navigate(target);
-      return;
-    }
-
-    if (!user) {
-      toast.error("Please login before sending an adoption request");
-      navigate("/login", { state: { from: { pathname: target } } });
-      return;
-    }
-
-    navigate(target);
+export default function AllPets() {
+  const [params, setParams] = useSearchParams();
+  const filters = Object.fromEntries(keys.map((key) => [key, params.get(key) || (key === "status" ? "available" : "")]));
+  const page = Math.max(1, Math.min(10000, Number.parseInt(params.get("page") || "1", 10) || 1));
+  const pets = useQuery({
+    queryKey: ["pets", filters, page],
+    retry: 1,
+    queryFn: async ({ signal }) => (await axiosPublic.get("/pets", {
+      params: { ...Object.fromEntries(Object.entries(filters).filter(([, value]) => value && value !== "all")), page }, signal,
+    })).data,
+  });
+  const filterKey = JSON.stringify(filters);
+  const pills = keys.filter((key) => filters[key] && !(key === "status" && filters.status === "available")).map((key) =>
+    [key, key === "status" ? statuses.find(([value]) => value === filters[key])?.[1] || filters[key] :
+      key === "sort" ? sorting.find(([value]) => value === filters[key])?.[1] || filters[key] : filters[key]]);
+  const changePage = (value) => {
+    const next = new URLSearchParams(params);
+    if (value === 1) next.delete("page"); else next.set("page", String(value));
+    setParams(next);
+    document.getElementById("pet-results")?.focus();
   };
 
-  const resetFilters = () => {
-    setSearch("");
-    setSpecies("all");
-    setSort("newest");
-  };
-
-  return (
-    <div className="bg-surface dark:bg-slate-950">
-      <section className="border-b border-outline bg-white py-12 dark:border-slate-800 dark:bg-slate-900">
-        <div className="container-width grid gap-8 lg:grid-cols-[1fr_360px] lg:items-end">
-          <SectionHeader
-            eyebrow="All Pets"
-            title="Browse adoptable pets across Bangladesh"
-            description="Search by name, narrow by species, and sort the listings to find a pet that fits your home."
-          />
-
-          <div className="rounded-3xl border border-outline bg-surface-low p-5 dark:border-slate-800 dark:bg-slate-950">
-            <div className="flex items-center gap-3">
-              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary text-white">
-                <PawPrint className="h-5 w-5" />
-              </span>
-              <div>
-                <p className="font-heading text-2xl font-extrabold text-ink dark:text-white">{pets.length}</p>
-                <p className="text-sm font-semibold text-muted dark:text-slate-300">pets currently shown</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="container-width py-10">
-        <div className="mb-8 rounded-[2rem] border border-outline bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <div className="grid gap-4 lg:grid-cols-[1fr_220px_220px_auto] lg:items-end">
-            <label className="block">
-              <span className="mb-2 flex items-center gap-2 text-sm font-bold text-ink dark:text-white">
-                <Search className="h-4 w-4 text-primary" /> Search by name
-              </span>
-              <input
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search pets by name"
-                className="focus-glow w-full rounded-2xl border border-outline bg-surface px-4 py-3 outline-none transition focus:border-primary dark:border-slate-700 dark:bg-slate-950"
-              />
-            </label>
-
-            <label className="block">
-              <span className="mb-2 flex items-center gap-2 text-sm font-bold text-ink dark:text-white">
-                <Filter className="h-4 w-4 text-primary" /> Species
-              </span>
-              <select
-                value={species}
-                onChange={(event) => setSpecies(event.target.value)}
-                className="focus-glow w-full rounded-2xl border border-outline bg-surface px-4 py-3 outline-none transition focus:border-primary dark:border-slate-700 dark:bg-slate-950"
-              >
-                <option value="all">All Species</option>
-                {speciesOptions.map((item) => (
-                  <option key={item} value={item}>
-                    {item}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label className="block">
-              <span className="mb-2 flex items-center gap-2 text-sm font-bold text-ink dark:text-white">
-                <SlidersHorizontal className="h-4 w-4 text-primary" /> Sort
-              </span>
-              <select
-                value={sort}
-                onChange={(event) => setSort(event.target.value)}
-                className="focus-glow w-full rounded-2xl border border-outline bg-surface px-4 py-3 outline-none transition focus:border-primary dark:border-slate-700 dark:bg-slate-950"
-              >
-                {sortOptions.map((item) => (
-                  <option key={item.value} value={item.value}>
-                    {item.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <Button
-              onClick={resetFilters}
-              variant="bordered"
-              className="h-12 rounded-2xl border-outline font-bold text-muted dark:border-slate-700 dark:text-slate-200"
-            >
-              <X className="h-4 w-4" /> Reset
-            </Button>
-          </div>
-        </div>
-
-        {loading && <LoadingSpinner />}
-
-        {!loading && error && (
-          <div className="rounded-3xl border border-red-200 bg-red-50 p-8 text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-200">
-            {error}
-          </div>
-        )}
-
-        {!loading && !error && pets.length === 0 && (
-          <div className="rounded-3xl border border-dashed border-outline bg-white p-10 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            <PawPrint className="mx-auto h-14 w-14 text-primary" />
-            <h3 className="mt-4 font-heading text-2xl font-extrabold text-ink dark:text-white">
-              No pets matched your search
-            </h3>
-            <p className="mx-auto mt-3 max-w-lg text-muted dark:text-slate-300">
-              Try a different name, choose another species, or reset filters to see all available pets.
-            </p>
-            <Button onClick={resetFilters} className="mt-6 rounded-full bg-primary px-7 font-bold text-white">
-              Reset Filters
-            </Button>
-          </div>
-        )}
-
-        {!loading && !error && pets.length > 0 && (
-          <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.25 }}
-            className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3"
-          >
-            {pets.map((pet) => (
-              <PetCard key={pet._id} pet={pet} showAdopt onAdopt={handleAdoptNow} />
-            ))}
-          </motion.div>
-        )}
-      </section>
+  return <section className="container-width space-y-6 py-8 sm:py-12">
+    <header>
+      <h1 className="font-heading text-4xl font-extrabold tracking-tight">Find an adoptable pet</h1>
+      <p className="mt-3 text-muted">Search pet profiles from shelters and individual listings across Bangladesh.</p>
+    </header>
+    <form key={filterKey} className="grid min-w-0 items-end gap-3 rounded-2xl border border-outline bg-white p-4 dark:bg-slate-900 sm:grid-cols-2 xl:grid-cols-6"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const data = new FormData(event.currentTarget);
+        setParams(new URLSearchParams(keys.flatMap((key) => {
+          const value = String(data.get(key) || "").trim();
+          return !value || (key === "status" && value === "available") || (key === "sort" && value === "newest") ? [] : [[key, value]];
+        })));
+      }}>
+      <label className="grid min-w-0 gap-1 text-sm font-semibold">Pet name<input name="search" defaultValue={filters.search} maxLength={100} className={field} placeholder="e.g. Milo" /></label>
+      <label className="grid min-w-0 gap-1 text-sm font-semibold">Area<input name="area" defaultValue={filters.area} maxLength={80} className={field} placeholder="e.g. Mirpur" /></label>
+      <label className="grid min-w-0 gap-1 text-sm font-semibold">Species<select name="species" defaultValue={filters.species} className={field}>
+        <option value="">All species</option>{species.map((item) => <option key={item}>{item}</option>)}
+      </select></label>
+      <label className="grid min-w-0 gap-1 text-sm font-semibold">Availability<select name="status" defaultValue={filters.status} className={field}>
+        {statuses.map(([value, label]) => <option value={value} key={value}>{label}</option>)}
+      </select></label>
+      <label className="grid min-w-0 gap-1 text-sm font-semibold">Sort<select name="sort" defaultValue={filters.sort || "newest"} className={field}>
+        {sorting.map(([value, label]) => <option value={value} key={value}>{label}</option>)}
+      </select></label>
+      <button className={primaryCardAction}>Find pets</button>
+    </form>
+    {!!pills.length && <ul aria-label="Active pet filters" className="flex flex-wrap gap-2">
+      {pills.map(([key, label]) => <li key={key}><button className={secondaryCardAction} aria-label={"Remove filter " + label} onClick={() => {
+        const next = new URLSearchParams(params); next.delete(key); next.delete("page"); setParams(next);
+      }}>{label} <span aria-hidden="true">×</span></button></li>)}
+      <li><button className={secondaryCardAction} onClick={() => setParams({})}>Reset filters</button></li>
+    </ul>}
+    <h2 id="pet-results" tabIndex={-1} className="font-heading text-2xl font-extrabold">Search results</h2>
+    {pets.isPending && <LoadingSpinner />}
+    {pets.error && <div className="space-y-3"><p role="alert">Could not load pet listings.</p><button className={secondaryCardAction} onClick={() => pets.refetch()}>Try again</button></div>}
+    {pets.data?.pets.length === 0 && <div className="space-y-3"><p>No pets matched your search.</p><button className={secondaryCardAction} onClick={() => setParams({})}>Reset filters</button></div>}
+    <div className="grid items-stretch gap-5 sm:grid-cols-2 xl:grid-cols-3">
+      {pets.data?.pets.map((pet) => <PetCard key={pet._id} pet={pet} showAdopt />)}
     </div>
-  );
-};
-
-export default AllPets;
+    {pets.data && (page > 1 || pets.data.hasMore) && <nav aria-label="Pet search pages" className="flex flex-wrap items-center gap-3">
+      <button className={secondaryCardAction} disabled={page === 1} onClick={() => changePage(page - 1)}>Previous</button>
+      <span>Page {page}</span>
+      <button className={secondaryCardAction} disabled={!pets.data.hasMore} onClick={() => changePage(page + 1)}>Next</button>
+    </nav>}
+  </section>;
+}

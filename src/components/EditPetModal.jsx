@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from "framer-motion";
+import ModalFrame from "./ModalFrame";
 import {
   Activity,
   BadgeDollarSign,
@@ -9,8 +9,8 @@ import {
   ShieldCheck,
   X,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import { Button } from "@heroui/react";
+import { useState } from "react";
+import Button from "./Button";
 import toast from "react-hot-toast";
 
 
@@ -41,23 +41,6 @@ const EditPetModal = ({ pet, onClose, onUpdated, axiosSecure }) => {
   });
 
   const [submitting, setSubmitting] = useState(false);
-  const overlayRef = useRef(null);
-
-  // close on Escape key
-  useEffect(() => {
-    const onKey = (e) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
-  // lock body scroll
-  useEffect(() => {
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = "";
-    };
-  }, []);
-
   const handleChange = (e) => {
     const { name, value } = e.target;
     setForm((prev) => ({ ...prev, [name]: value }));
@@ -87,28 +70,9 @@ const EditPetModal = ({ pet, onClose, onUpdated, axiosSecure }) => {
     </span>
   );
 
-  // click on backdrop closes modal
-  const handleBackdropClick = (e) => {
-    if (e.target === overlayRef.current) onClose();
-  };
 
   return (
-    <AnimatePresence>
-      <motion.div
-        ref={overlayRef}
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/60 px-4 py-8 backdrop-blur-sm"
-        onClick={handleBackdropClick}
-      >
-        <motion.div
-          initial={{ opacity: 0, y: 30, scale: 0.97 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: 20, scale: 0.97 }}
-          transition={{ duration: 0.2 }}
-          className="relative w-full max-w-2xl rounded-3xl border border-outline bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900"
-        >
+    <ModalFrame label="Update listing" onClose={onClose} busy={submitting} width="max-w-2xl">
           {/* header */}
           <div className="flex items-center justify-between border-b border-outline px-6 py-4 dark:border-slate-800">
             <div>
@@ -217,6 +181,20 @@ const EditPetModal = ({ pet, onClose, onUpdated, axiosSecure }) => {
                   className={inputClass}
                 />
               </label>
+              {form.imageUrl && /^https?:\/\//i.test(form.imageUrl) && <img src={form.imageUrl} alt="Pet photo preview" className="h-28 w-full rounded-xl object-cover" />}
+              <label className="block md:col-span-2">Replace photo<input type="file" accept="image/jpeg,image/png,image/webp" className="mt-2 block w-full"
+                disabled={submitting} onChange={async (event) => {
+                  const file = event.currentTarget.files?.[0];
+                  if (!file) return;
+                  if (file.size > 2097152) { toast.error("Choose an image under 2 MB."); return; }
+                  setSubmitting(true);
+                  try {
+                    const { data } = await axiosSecure.post("/pet-photos", file, { headers: { "Content-Type": file.type } });
+                    setForm((current) => ({ ...current, imageUrl: new URL(data.path, axiosSecure.defaults.baseURL).href }));
+                  } catch {
+                    toast.error("Could not replace the photo.");
+                  } finally { setSubmitting(false); }
+                }} /></label>
 
               <label>
                 <FieldLabel icon={HeartPulse}>Health Status</FieldLabel>
@@ -317,9 +295,7 @@ const EditPetModal = ({ pet, onClose, onUpdated, axiosSecure }) => {
               </Button>
             </div>
           </form>
-        </motion.div>
-      </motion.div>
-    </AnimatePresence>
+    </ModalFrame>
   );
 };
 

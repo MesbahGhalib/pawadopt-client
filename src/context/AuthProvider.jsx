@@ -1,4 +1,4 @@
-import { createContext, useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   createUserWithEmailAndPassword,
   onAuthStateChanged,
@@ -9,34 +9,29 @@ import {
 } from "firebase/auth";
 import axiosPublic from "../api/axiosPublic";
 import { auth, googleProvider } from "../firebase/firebase.config";
-
-export const AuthContext = createContext(null);
+import AuthContext from "./authContext";
 
 const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
   const createUser = useCallback((email, password) => {
-    setLoading(true);
     return createUserWithEmailAndPassword(auth, email, password);
   }, []);
 
   const loginUser = useCallback((email, password) => {
-    setLoading(true);
     return signInWithEmailAndPassword(auth, email, password);
   }, []);
 
   const googleLogin = useCallback(() => {
-    setLoading(true);
     return signInWithPopup(auth, googleProvider);
   }, []);
 
   const updateUserProfile = useCallback((profile) => updateProfile(auth.currentUser, profile), []);
 
   const logOut = useCallback(async () => {
-    setLoading(true);
-    await axiosPublic.post("/logout");
-    return signOut(auth);
+    await signOut(auth);
+    await axiosPublic.post("/logout").catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -45,20 +40,15 @@ const AuthProvider = ({ children }) => {
 
       try {
         if (currentUser?.email) {
-          await axiosPublic
-            .post("/jwt", {
-              email: currentUser.email,
-              name: currentUser.displayName,
-              photoURL: currentUser.photoURL,
-            })
+          await currentUser.getIdToken()
+            .then((idToken) => axiosPublic.post("/jwt", { idToken }))
             .catch(() => {});
-          setUser(currentUser);
+          if (auth.currentUser === currentUser) setUser(currentUser);
         } else {
           setUser(null);
-          await axiosPublic.post("/logout").catch(() => {});
         }
       } finally {
-        setLoading(false);
+        if (auth.currentUser === currentUser) setLoading(false);
       }
     });
 

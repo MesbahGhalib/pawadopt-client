@@ -1,37 +1,27 @@
-import { useState, useEffect } from "react";
-import { Button, Chip } from "@heroui/react";
+import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import Button from "../components/Button";
+import { Badge, PetStatusBadge } from "../components/Badge";
 import { Heart, PawPrint, Trash2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import toast from "react-hot-toast";
 import axiosSecure from "../api/axiosSecure";
 import LoadingSpinner from "../components/LoadingSpinner";
 import SectionHeader from "../components/SectionHeader";
+import useSavedPets, { savedKey } from "../hooks/useSavedPets";
+import useAuth from "../hooks/useAuth";
 
 const Wishlist = () => {
-  const [items, setItems] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const { user } = useAuth();
+  const client = useQueryClient();
+  const { data: items = [], isPending: loading, error, refetch } = useSavedPets();
   const [removing, setRemoving] = useState(null);
-
-  useEffect(() => {
-    const load = async () => {
-      try {
-        const { data } = await axiosSecure.get("/wishlists");
-        setItems(data);
-      } catch (err) {
-        setError(err.response?.data?.message || "Failed to load wishlist");
-      } finally {
-        setLoading(false);
-      }
-    };
-    load();
-  }, []);
 
   const handleRemove = async (petId, petName) => {
     setRemoving(petId);
     try {
       await axiosSecure.delete(`/wishlists/${petId}`);
-      setItems((prev) => prev.filter((item) => item.petId !== petId));
+      await client.invalidateQueries({ queryKey: savedKey(user.uid) });
       toast.success(`${petName} removed from wishlist`);
     } catch (err) {
       toast.error(err.response?.data?.message || "Failed to remove");
@@ -45,9 +35,9 @@ const Wishlist = () => {
   if (error)
     return (
       <div className="flex flex-col items-center justify-center gap-3 py-20 text-center">
-        <p className="text-muted dark:text-slate-400">{error}</p>
+        <p role="alert" className="text-muted dark:text-slate-400">Could not load saved pets.</p>
         <Button
-          onClick={() => window.location.reload()}
+          onClick={() => refetch()}
           className="rounded-full bg-primary font-bold text-white"
           size="sm"
         >
@@ -59,6 +49,7 @@ const Wishlist = () => {
   return (
     <div>
       <SectionHeader
+        as="h1"
         eyebrow="My Wishlist"
         title="Saved Pets"
         description={
@@ -102,20 +93,9 @@ const Wishlist = () => {
                   alt={item.petName}
                   className="h-full w-full object-cover transition duration-700 group-hover:scale-110"
                 />
-                <div className="absolute left-4 top-4 flex flex-wrap gap-2">
-                  <Chip size="sm" className="bg-primary text-xs font-bold text-white">
-                    {item.species}
-                  </Chip>
-                  <Chip
-                    size="sm"
-                    className={
-                      item.status === "adopted"
-                        ? "bg-amber-100 text-xs font-bold text-amber-700"
-                        : "bg-emerald-100 text-xs font-bold text-emerald-700"
-                    }
-                  >
-                    {item.status || "available"}
-                  </Chip>
+                <div className="absolute left-4 right-14 top-4 flex flex-wrap gap-2">
+                  {item.species && <Badge tone="species">{item.species}</Badge>}
+                  <PetStatusBadge status={item.status} extended />
                 </div>
                 <div className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-red-500 shadow-md">
                   <Heart className="h-4 w-4 fill-current text-white" />
@@ -135,7 +115,7 @@ const Wishlist = () => {
                 </div>
 
                 <div className="mt-auto grid grid-cols-2 gap-3">
-                  <Button
+                  {item.status !== "unavailable" && <Button
                     as={Link}
                     to={`/pets/${item.petId}`}
                     className="rounded-full border border-primary bg-white font-bold text-primary hover:bg-primary hover:text-white dark:bg-slate-900"
@@ -143,7 +123,7 @@ const Wishlist = () => {
                     size="sm"
                   >
                     <PawPrint className="h-4 w-4" /> View
-                  </Button>
+                  </Button>}
                   <Button
                     onClick={() => handleRemove(item.petId, item.petName)}
                     isLoading={removing === item.petId}

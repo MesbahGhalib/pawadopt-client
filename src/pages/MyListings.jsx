@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { motion } from "framer-motion";
 import { BadgeDollarSign, Eye, PawPrint, Pencil, Plus, Trash2, Users } from "lucide-react";
-import { Button, Chip } from "@heroui/react";
-import { Link } from "react-router-dom";
+import Button from "../components/Button";
+import { PetStatusBadge } from "../components/Badge";
+import { Link, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import useAxiosSecure from "../hooks/useAxiosSecure";
 import LoadingSpinner from "../components/LoadingSpinner";
@@ -17,23 +17,6 @@ const StatCard = ({ label, value, accent }) => (
     <p className="mt-1 text-sm font-semibold text-muted dark:text-slate-300">{label}</p>
   </div>
 );
-
-const StatusChip = ({ status }) => {
-  const isAdopted = status === "adopted";
-  return (
-    <Chip
-      size="sm"
-      className={
-        isAdopted
-          ? "bg-amber-100 text-xs font-bold text-amber-700"
-          : "bg-emerald-100 text-xs font-bold text-emerald-700"
-      }
-    >
-      {isAdopted ? "Adopted" : "Available"}
-    </Chip>
-  );
-};
-
 
 const MyListings = () => {
   const [pets, setPets] = useState([]);
@@ -50,20 +33,25 @@ const MyListings = () => {
   const [editModal, setEditModal] = useState({ open: false, pet: null });
 
   const axiosSecure = useAxiosSecure();
+  const [search] = useSearchParams();
+  const workspaceId = search.get("workspace");
+  const moveTo = search.get("moveTo");
+  const [moving, setMoving] = useState(null);
+  const addPath = workspaceId ? "/dashboard/add-pet?workspace=" + encodeURIComponent(workspaceId) : "/dashboard/add-pet";
 
 
   const fetchListings = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
-      const { data } = await axiosSecure.get("/my-listings");
+      const { data } = await axiosSecure.get("/my-listings", { params: { workspaceId: workspaceId || undefined } });
       setPets(data);
     } catch (err) {
       setError(err.response?.data?.message || "Could not load your listings.");
     } finally {
       setLoading(false);
     }
-  }, [axiosSecure]);
+  }, [axiosSecure, workspaceId]);
 
   useEffect(() => {
     fetchListings();
@@ -71,7 +59,7 @@ const MyListings = () => {
 
 
   const totalListings = pets.length;
-  const availableCount = pets.filter((p) => p.status !== "adopted").length;
+  const availableCount = pets.filter((p) => p.status === "available").length;
   const adoptedCount = pets.filter((p) => p.status === "adopted").length;
 
 
@@ -97,9 +85,9 @@ const MyListings = () => {
   const closeRequestsModal = () => setRequestsModal({ open: false, pet: null });
 
   // when owner approves a request, mark that pet as adopted in local state
-  const handlePetAdopted = (petId) => {
+  const handlePetAdopted = (petId, status = "adopted") => {
     setPets((prev) =>
-      prev.map((p) => (p._id === petId ? { ...p, status: "adopted" } : p))
+      prev.map((p) => (p._id === petId ? { ...p, status } : p))
     );
   };
 
@@ -112,6 +100,20 @@ const MyListings = () => {
     closeEditModal();
   };
 
+  const moveListing = async (pet) => {
+    if (!window.confirm("Move this listing and its adoption requests into your shelter workspace? Your shelter staff will gain access.")) return;
+    setMoving(pet._id);
+    try {
+      await axiosSecure.post("/pets/" + pet._id + "/move-to-shelter", { workspaceId: moveTo });
+      setPets((current) => current.filter((listing) => listing._id !== pet._id));
+      toast.success("Listing moved to your shelter");
+    } catch (failure) {
+      toast.error(failure.response?.data?.message || "Could not move this listing");
+    } finally {
+      setMoving(null);
+    }
+  };
+
 
   return (
     <div>
@@ -121,7 +123,7 @@ const MyListings = () => {
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h1 className="font-heading text-3xl font-extrabold text-ink dark:text-white md:text-4xl">
-              Your pet listings
+              {workspaceId ? "Shelter listings" : "Your personal listings"}
             </h1>
             <p className="mt-2 max-w-xl text-muted dark:text-slate-300">
               Manage the pets you have listed for adoption, review requests, and track approvals.
@@ -129,7 +131,7 @@ const MyListings = () => {
           </div>
           <Button
             as={Link}
-            to="/dashboard/add-pet"
+            to={addPath}
             className="shrink-0 rounded-2xl bg-primary px-6 font-bold text-white"
           >
             <Plus className="h-4 w-4" /> Add New Pet
@@ -156,34 +158,29 @@ const MyListings = () => {
 
       {/* empty state */}
       {!loading && !error && pets.length === 0 && (
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
+        <div
           className="rounded-3xl border border-dashed border-outline bg-white p-12 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900"
         >
           <PawPrint className="mx-auto h-14 w-14 text-primary" />
-          <h3 className="mt-4 font-heading text-2xl font-extrabold text-ink dark:text-white">
+          <h2 className="mt-4 font-heading text-2xl font-extrabold text-ink dark:text-white">
             No pets listed yet
-          </h3>
+          </h2>
           <p className="mx-auto mt-2 max-w-md text-muted dark:text-slate-300">
             Add your first pet listing to start receiving adoption requests.
           </p>
           <Button
             as={Link}
-            to="/dashboard/add-pet"
+            to={addPath}
             className="mt-6 rounded-full bg-primary px-8 font-bold text-white"
           >
             <Plus className="h-4 w-4" /> Add a Pet
           </Button>
-        </motion.div>
+        </div>
       )}
 
       {/* pet cards grid */}
       {!loading && !error && pets.length > 0 && (
-        <motion.div
-          initial={{ opacity: 0, y: 14 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.25 }}
+        <div
           className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3"
         >
           {pets.map((pet) => (
@@ -193,9 +190,11 @@ const MyListings = () => {
               onViewRequests={openRequestsModal}
               onEdit={openEditModal}
               onDelete={(p) => setDeleteModal({ open: true, pet: p, deleting: false })}
+              onMove={moveTo && !workspaceId ? moveListing : undefined}
+              moving={moving === pet._id}
             />
           ))}
-        </motion.div>
+        </div>
       )}
 
       {/* requests modal */}
@@ -232,7 +231,7 @@ const MyListings = () => {
 };
 
 
-const ListingCard = ({ pet, onViewRequests, onEdit, onDelete }) => {
+const ListingCard = ({ pet, onViewRequests, onEdit, onDelete, onMove, moving }) => {
   const { _id, petName, imageUrl, adoptionFee, status, species, breed } = pet;
 
   return (
@@ -245,14 +244,15 @@ const ListingCard = ({ pet, onViewRequests, onEdit, onDelete }) => {
           className="h-full w-full object-cover transition duration-700 group-hover:scale-105"
         />
         <div className="absolute left-3 top-3">
-          <StatusChip status={status} />
+          <PetStatusBadge status={status} />
         </div>
       </div>
 
+      {onMove && <Button className="mx-4 mt-4" variant="bordered" isLoading={moving} onPress={() => onMove(pet)}>Move to shelter</Button>}
       {/* info */}
       <div className="flex grow flex-col p-4">
         <div className="mb-3">
-          <h3 className="font-heading text-lg font-extrabold text-ink dark:text-white">{petName}</h3>
+          <h2 className="font-heading text-lg font-extrabold text-ink dark:text-white">{petName}</h2>
           <p className="mt-0.5 text-sm text-muted dark:text-slate-400">
             {species}
             {breed ? ` · ${breed}` : ""}
@@ -296,7 +296,7 @@ const ListingCard = ({ pet, onViewRequests, onEdit, onDelete }) => {
           <Button
             size="sm"
             onClick={() => onDelete(pet)}
-            className="col-span-2 rounded-xl bg-red-50 font-semibold text-red-600 hover:bg-red-100 dark:bg-red-950/30 dark:text-red-400"
+            className="col-span-2 rounded-xl bg-red-50 font-semibold text-red-800 hover:bg-red-100 dark:bg-red-950/30 dark:text-red-300"
             variant="flat"
           >
             <Trash2 className="h-4 w-4" /> Delete

@@ -1,10 +1,12 @@
-import { Button } from "@heroui/react";
+import Button from "../components/Button";
 import { ArrowLeft, PawPrint } from "lucide-react";
 import { Link } from "react-router-dom";
+import { useEffect } from "react";
 
 const NotFound = () => {
+  useEffect(() => { document.title = "Page not found | PawAdopt"; }, []);
   return (
-    <div className="flex min-h-screen items-center justify-center bg-surface px-5 dark:bg-slate-950">
+    <main id="main-content" className="flex min-h-screen items-center justify-center bg-surface px-5 dark:bg-slate-950">
       <div className="max-w-xl rounded-3xl border border-outline bg-white p-8 text-center shadow-soft dark:border-slate-800 dark:bg-slate-900">
         <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-3xl bg-primary text-white">
           <PawPrint className="h-8 w-8" />
@@ -20,7 +22,7 @@ const NotFound = () => {
           <ArrowLeft className="h-4 w-4" /> Back to Home
         </Button>
       </div>
-    </div>
+    </main>
   );
 };
 

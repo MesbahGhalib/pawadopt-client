@@ -1,23 +1,10 @@
+import ModalFrame from "./ModalFrame";
 import { useCallback, useEffect, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { Button, Chip } from "@heroui/react";
+import { Link } from "react-router-dom";
+import Button from "./Button";
+import { ApplicationStatusBadge } from "./Badge";
 import { CalendarDays, Check, Loader2, PawPrint, Users, X, XCircle } from "lucide-react";
 import toast from "react-hot-toast";
-
-
-const RequestStatusChip = ({ status }) => {
-  const map = {
-    pending: "bg-amber-100 text-amber-700",
-    approved: "bg-emerald-100 text-emerald-700",
-    rejected: "bg-red-100 text-red-600",
-  };
-  return (
-    <Chip size="sm" className={`text-xs font-bold capitalize ${map[status] || map.pending}`}>
-      {status}
-    </Chip>
-  );
-};
-
 
 const RequestsModal = ({ pet, onClose, axiosSecure, onPetAdopted }) => {
   const [requests, setRequests] = useState([]);
@@ -44,26 +31,17 @@ const RequestsModal = ({ pet, onClose, axiosSecure, onPetAdopted }) => {
   }, [fetchRequests]);
 
 
-  const handleDecision = async (requestId, action) => {
+  const handleDecision = async (requestId, action, data = {}) => {
     setActionId(requestId);
     try {
-      await axiosSecure.patch(`/adoption-requests/${requestId}/${action}`);
+      await axiosSecure.patch(`/adoption-requests/${requestId}/${action}`,
+        action === "handover" ? { handoffConfirmed: true, careInstructionsShared: true } : data);
+      await fetchRequests();
+      if (action === "approve") onPetAdopted?.(pet._id, "reserved");
+      if (action === "handover") onPetAdopted?.(pet._id, "adopted");
+      if (action === "reject" && requests.find(({ _id }) => _id === requestId)?.status === "approved") onPetAdopted?.(pet._id, "available");
 
-      // update local state so UI reflects change immediately
-      setRequests((prev) =>
-        prev.map((r) =>
-          r._id === requestId
-            ? { ...r, status: action === "approve" ? "approved" : "rejected" }
-            : r
-        )
-      );
-
-      // if approved, notify parent to update pet card status
-      if (action === "approve" && onPetAdopted) {
-        onPetAdopted(pet._id);
-      }
-
-      toast.success(action === "approve" ? "Request approved!" : "Request rejected.");
+      toast.success(action === "approve" ? "Request approved and pet reserved." : action === "handover" ? "Adoption completed." : "Request rejected.");
     } catch (err) {
       toast.error(err.response?.data?.message || `Failed to ${action} request`);
     } finally {
@@ -72,29 +50,10 @@ const RequestsModal = ({ pet, onClose, axiosSecure, onPetAdopted }) => {
   };
 
 
-  const handleBackdropClick = (e) => {
-    if (e.target === e.currentTarget) onClose();
-  };
 
 
   return (
-    <AnimatePresence>
-      <motion.div
-        key="backdrop"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        onClick={handleBackdropClick}
-        className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
-      >
-        <motion.div
-          key="modal"
-          initial={{ opacity: 0, scale: 0.95, y: 16 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.95, y: 16 }}
-          transition={{ duration: 0.2 }}
-          className="relative w-full max-w-2xl max-h-[90vh] overflow-hidden rounded-3xl border border-outline bg-white shadow-soft dark:border-slate-800 dark:bg-slate-900"
-        >
+    <ModalFrame label="Adoption requests" onClose={onClose} busy={Boolean(actionId)} width="max-w-2xl">
           {/* header */}
           <div className="flex items-center justify-between border-b border-outline p-6 dark:border-slate-800">
             <div className="flex items-center gap-3">
@@ -111,6 +70,7 @@ const RequestsModal = ({ pet, onClose, axiosSecure, onPetAdopted }) => {
               </div>
             </div>
             <button
+              aria-label="Close adoption requests"
               onClick={onClose}
               className="flex h-9 w-9 items-center justify-center rounded-xl text-muted transition hover:bg-surface-low hover:text-ink dark:hover:bg-slate-800 dark:hover:text-white"
             >
@@ -119,7 +79,7 @@ const RequestsModal = ({ pet, onClose, axiosSecure, onPetAdopted }) => {
           </div>
 
           {/* body */}
-          <div className="overflow-y-auto p-6" style={{ maxHeight: "calc(90vh - 90px)" }}>
+          <div className="overflow-y-auto p-6">
             {/* loading */}
             {loading && (
               <div className="flex items-center justify-center py-12">
@@ -154,6 +114,7 @@ const RequestsModal = ({ pet, onClose, axiosSecure, onPetAdopted }) => {
                   <RequestRow
                     key={req._id}
                     request={req}
+                    workspaceId={pet.workspaceId}
                     isActing={actionId === req._id}
                     onDecision={handleDecision}
                   />
@@ -161,16 +122,15 @@ const RequestsModal = ({ pet, onClose, axiosSecure, onPetAdopted }) => {
               </div>
             )}
           </div>
-        </motion.div>
-      </motion.div>
-    </AnimatePresence>
+    </ModalFrame>
   );
 };
 
 
-const RequestRow = ({ request, isActing, onDecision }) => {
+const RequestRow = ({ request, workspaceId, isActing, onDecision }) => {
+  const [rejecting, setRejecting] = useState(false);
   const { _id, requesterName, requesterEmail, pickupDate, status } = request;
-  const isPending = status === "pending";
+  const isPending = ["pending", "screening", "interview"].includes(status);
 
   return (
     <div className="rounded-2xl border border-outline bg-surface p-4 dark:border-slate-800 dark:bg-slate-950">
@@ -182,7 +142,7 @@ const RequestRow = ({ request, isActing, onDecision }) => {
           </p>
           <p className="text-sm text-muted dark:text-slate-400">{requesterEmail}</p>
         </div>
-        <RequestStatusChip status={status} />
+        <ApplicationStatusBadge status={status} />
       </div>
 
       {/* pickup date */}
@@ -205,7 +165,7 @@ const RequestRow = ({ request, isActing, onDecision }) => {
           <Button
             size="sm"
             isLoading={isActing}
-            onClick={() => onDecision(_id, "reject")}
+            onClick={() => setRejecting(true)}
             className="rounded-xl bg-red-50 font-bold text-red-600 hover:bg-red-100 dark:bg-red-950/30 dark:text-red-400"
             variant="flat"
           >
@@ -213,6 +173,24 @@ const RequestRow = ({ request, isActing, onDecision }) => {
           </Button>
         </div>
       )}
+      {status === "approved" && <div className="flex flex-wrap gap-2">
+        {workspaceId ? <Button size="sm" as={Link}
+          to={"/dashboard/team?" + new URLSearchParams({ workspace: workspaceId, application: _id })}>Open shelter handover</Button>
+          : <Button size="sm" isDisabled={isActing} onPress={() => {
+          if (window.confirm("Confirm the pet has been handed over and care instructions have been shared.")) onDecision(_id, "handover");
+        }}>Complete handover</Button>}
+        <Button size="sm" isDisabled={isActing} onPress={() => setRejecting(true)}>Release reservation</Button>
+      </div>}
+      {status === "adopted" && workspaceId && <Button size="sm" as={Link}
+        to={"/dashboard/team?" + new URLSearchParams({ workspace: workspaceId, application: _id })}>Open care pack and check-ins</Button>}
+      {rejecting && <form className="mt-3 space-y-2" onSubmit={(event) => {
+        event.preventDefault();
+        onDecision(_id, "reject", { reason: new FormData(event.currentTarget).get("reason") });
+      }}>
+        <label className="grid gap-1">Reason to share with the adopter<textarea name="reason" required maxLength={500} className="w-full rounded-xl border border-outline bg-transparent p-2" /></label>
+        <Button type="submit" isDisabled={isActing} className="rounded-xl bg-red-700 text-white">Confirm {status === "approved" ? "release" : "rejection"}</Button>
+        <Button type="button" onPress={() => setRejecting(false)}>Go back</Button>
+      </form>}
     </div>
   );
 };

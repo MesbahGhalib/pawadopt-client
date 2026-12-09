@@ -1,12 +1,16 @@
 import { useState } from "react";
-import { Button, Chip } from "@heroui/react";
+import Button from "./Button";
+import { Badge, PetStatusBadge } from "./Badge";
 import { Heart, HeartHandshake, MapPin, PawPrint } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import useAuth from "../hooks/useAuth";
 import axiosSecure from "../api/axiosSecure";
+import useSavedPets, { savedKey } from "../hooks/useSavedPets";
+import { petLabels, petStatus } from "../utils/statusLabels";
 
-const PetCard = ({ pet, showAdopt = false, onAdopt }) => {
+const PetCard = ({ pet, showAdopt = false }) => {
   const {
     _id,
     petName,
@@ -22,7 +26,12 @@ const PetCard = ({ pet, showAdopt = false, onAdopt }) => {
 
   const { user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
-  const [wishlisted, setWishlisted] = useState(false);
+  const from = useLocation();
+  const client = useQueryClient();
+  const saved = useSavedPets();
+  const wishlisted = saved.data?.some((item) => item.petId === _id) ?? false;
+  const petPath = "/pets/" + _id;
+  const state = petStatus(status);
   const [wishing, setWishing] = useState(false);
 
   const handleWishlist = async (e) => {
@@ -35,42 +44,25 @@ const PetCard = ({ pet, showAdopt = false, onAdopt }) => {
 
     if (!user) {
       toast("Login to save to wishlist");
-      navigate("/login", { state: { from: { pathname: "/pets" } } });
+      navigate("/login", { state: { from } });
       return;
     }
     if (wishing) return;
     setWishing(true);
     try {
-      await axiosSecure.post("/wishlists", { petId: _id });
-      setWishlisted(true);
-      toast.success(`${petName} saved to wishlist!`);
+      if (wishlisted) await axiosSecure.delete("/wishlists/" + _id);
+      else await axiosSecure.post("/wishlists", { petId: _id });
+      await client.invalidateQueries({ queryKey: savedKey(user.uid) });
+      toast.success(wishlisted ? "Removed from wishlist" : `${petName} saved to wishlist`);
     } catch (err) {
       if (err.response?.status === 409) {
-        setWishlisted(true);
-        toast("Already in your wishlist");
+        await client.invalidateQueries({ queryKey: savedKey(user.uid) });
       } else {
-        toast.error("Failed to save to wishlist");
+        toast.error("Could not update your wishlist");
       }
     } finally {
       setWishing(false);
     }
-  };
-
-  const handleViewDetails = () => {
-    const target = `/pets/${_id}`;
-
-    if (authLoading) {
-      navigate(target);
-      return;
-    }
-
-    if (!user) {
-      toast.error("Please login to view pet details");
-      navigate("/login", { state: { from: { pathname: target } } });
-      return;
-    }
-
-    navigate(target);
   };
 
   return (
@@ -79,29 +71,21 @@ const PetCard = ({ pet, showAdopt = false, onAdopt }) => {
         <img
           src={imageUrl || "/images/pet-placeholder.webp"}
           alt={petName}
+          loading="lazy"
+          decoding="async"
           className="h-full w-full object-cover transition duration-700 group-hover:scale-110"
         />
-        <div className="absolute left-4 top-4 flex flex-wrap gap-2">
-          <Chip size="sm" className="bg-primary text-xs font-bold text-white">
-            {species}
-          </Chip>
-          <Chip
-            size="sm"
-            className={
-              status === "adopted"
-                ? "bg-amber-100 text-xs font-bold text-amber-700"
-                : "bg-emerald-100 text-xs font-bold text-emerald-700"
-            }
-          >
-            {status || "available"}
-          </Chip>
+        <div className="absolute left-4 right-16 top-4 flex flex-wrap gap-2">
+          {species && <Badge tone="species">{species}</Badge>}
+          <PetStatusBadge status={state} />
         </div>
 
         <button
           onClick={handleWishlist}
-          disabled={wishing}
-          aria-label={wishlisted ? "Saved to wishlist" : "Save to wishlist"}
-          className={`absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full shadow-md transition-all duration-200 ${
+          disabled={wishing || (Boolean(user) && saved.isPending)}
+          aria-label={wishlisted ? "Remove " + petName + " from wishlist" : "Save " + petName + " to wishlist"}
+          aria-pressed={wishlisted}
+          className={`absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-full shadow-md transition-all duration-200 ${
             wishlisted
               ? "bg-red-500 text-white"
               : "bg-white/90 text-slate-400 hover:bg-red-50 hover:text-red-500 dark:bg-slate-900/80 dark:text-slate-300"
@@ -131,24 +115,26 @@ const PetCard = ({ pet, showAdopt = false, onAdopt }) => {
 
         <div className={`mt-auto grid gap-3 ${showAdopt ? "sm:grid-cols-2" : ""}`}>
           <Button
-            onClick={handleViewDetails}
+            as={Link}
+            to={petPath}
             className="rounded-full border border-primary bg-white font-bold text-primary hover:bg-primary hover:text-white dark:bg-slate-900"
             variant="bordered"
           >
-            <PawPrint className="h-4 w-4" /> View Details
+            <PawPrint className="h-4 w-4" /> View profile
           </Button>
 
           {showAdopt && (
-            status === "adopted" ? (
+            state !== "available" ? (
               <div className="flex items-center justify-center rounded-full bg-amber-100 px-4 py-2 text-sm font-bold text-amber-700 dark:bg-amber-950/30 dark:text-amber-400">
-                Adopted
+                {state === "reserved" ? "Handover pending" : petLabels[state]}
               </div>
             ) : (
               <Button
-                onClick={() => onAdopt?.(pet)}
+                as={Link}
+                to={petPath + "?apply=1"}
                 className="rounded-full bg-secondary font-bold text-white"
               >
-                <HeartHandshake className="h-4 w-4" /> Adopt Now
+                <HeartHandshake className="h-4 w-4" /> Apply to adopt
               </Button>
             )
           )}

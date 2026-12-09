@@ -8,7 +8,7 @@ const MainLayout = () => {
     <div className="min-h-screen bg-surface text-ink dark:bg-slate-950 dark:text-slate-100">
       <ScrollToTop />
       <Navbar />
-      <main className="min-h-[70vh]">
+      <main id="main-content" tabIndex={-1} className="min-h-[70vh]">
         <Outlet />
       </main>
       <Footer />

@@ -1,4 +1,5 @@
-import { Button } from "@heroui/react";
+import Button from "../components/Button";
+import { sendPasswordResetEmail } from "firebase/auth";
 import { Chrome, Lock, Mail, PawPrint } from "lucide-react";
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
@@ -6,13 +7,18 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import axiosPublic from "../api/axiosPublic";
 import useAuth from "../hooks/useAuth";
 import authErrorMessage from "../utils/authErrorMessage";
+import { auth } from "../firebase/firebase.config";
+import { returnLocation } from "../utils/returnLocation";
 
 const Login = () => {
   const [submitting, setSubmitting] = useState(false);
+  const [visible, setVisible] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
+  const [resetNotice, setResetNotice] = useState("");
   const { user, loading, loginUser, googleLogin } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const from = location.state?.from?.pathname || "/";
+  const from = returnLocation(location.state?.from);
 
   useEffect(() => {
     if (!loading && user) {
@@ -21,8 +27,9 @@ const Login = () => {
   }, [from, loading, navigate, user]);
 
   const syncJwt = async (firebaseUser) => {
+    const idToken = await firebaseUser.getIdToken();
     await axiosPublic.post("/jwt", {
-      email: firebaseUser.email,
+      idToken,
       name: firebaseUser.displayName,
       photoURL: firebaseUser.photoURL,
     });
@@ -31,6 +38,7 @@ const Login = () => {
   const handleLogin = async (event) => {
     event.preventDefault();
     setSubmitting(true);
+    setErrorMessage("");
 
     const form = event.currentTarget;
     const email = form.email.value;
@@ -42,7 +50,7 @@ const Login = () => {
       toast.success("Welcome back to PawAdopt");
       navigate(from, { replace: true });
     } catch (error) {
-      toast.error(authErrorMessage(error));
+      setErrorMessage(authErrorMessage(error));
     } finally {
       setSubmitting(false);
     }
@@ -50,25 +58,32 @@ const Login = () => {
 
   const handleGoogleLogin = async () => {
     setSubmitting(true);
+    setErrorMessage("");
 
     try {
       const result = await googleLogin();
-      await axiosPublic
-        .post("/users", {
-          email: result.user.email,
-          name: result.user.displayName,
-          photoURL: result.user.photoURL,
-        })
-        .catch((error) => {
-          if (error.response?.status !== 409) {
-            throw error;
-          }
-        });
       await syncJwt(result.user);
       toast.success("Logged in with Google");
       navigate(from, { replace: true });
     } catch (error) {
-      toast.error(authErrorMessage(error));
+      setErrorMessage(authErrorMessage(error));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const resetPassword = async (event) => {
+    const email = event.currentTarget.form.elements.email;
+    setErrorMessage("");
+    setResetNotice("");
+    if (!email.reportValidity()) return email.focus();
+    setSubmitting(true);
+    try {
+      await sendPasswordResetEmail(auth, email.value.trim());
+      setResetNotice("If an account exists, a password reset link has been sent.");
+    } catch (error) {
+      if (error.code === "auth/user-not-found") setResetNotice("If an account exists, a password reset link has been sent.");
+      else setErrorMessage("Could not request a password reset. Try again.");
     } finally {
       setSubmitting(false);
     }
@@ -106,7 +121,9 @@ const Login = () => {
               <Mail className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-outline" />
               <input
                 name="email"
+                aria-describedby={errorMessage ? "login-error" : undefined}
                 type="email"
+                autoComplete="username"
                 required
                 placeholder="you@example.com"
                 className="focus-glow w-full rounded-2xl border border-outline bg-surface py-3 pl-12 pr-4 outline-none transition focus:border-primary dark:border-slate-700 dark:bg-slate-950"
@@ -120,13 +137,22 @@ const Login = () => {
               <Lock className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-outline" />
               <input
                 name="password"
-                type="password"
+                aria-describedby={errorMessage ? "login-error" : undefined}
+                type={visible ? "text" : "password"}
+                autoComplete="current-password"
                 required
                 placeholder="Enter your password"
                 className="focus-glow w-full rounded-2xl border border-outline bg-surface py-3 pl-12 pr-4 outline-none transition focus:border-primary dark:border-slate-700 dark:bg-slate-950"
               />
             </span>
           </label>
+
+          <div className="flex flex-wrap justify-between gap-2">
+            <button type="button" aria-pressed={visible} onClick={() => setVisible(!visible)} className="min-h-10 text-sm font-semibold text-primary">{visible ? "Hide password" : "Show password"}</button>
+            <button type="button" disabled={submitting} onClick={resetPassword} className="min-h-10 text-sm font-semibold text-primary underline">Forgot password?</button>
+          </div>
+          {errorMessage && <p id="login-error" role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950 dark:text-red-200">{errorMessage}</p>}
+          {resetNotice && <p role="status" className="text-sm">{resetNotice}</p>}
 
           <Button
             type="submit"

@@ -1,24 +1,20 @@
 import { createBrowserRouter } from "react-router-dom";
 import MainLayout from "../layouts/MainLayout";
 import DashboardLayout from "../layouts/DashboardLayout";
-import AddPet from "../pages/AddPet";
-import AllPets from "../pages/AllPets";
-import MyListings from "../pages/MyListings";
-import MyRequests from "../pages/MyRequests";
-import PetDetails from "../pages/PetDetails";
-import Wishlist from "../pages/Wishlist";
+import LoadingSpinner from "../components/LoadingSpinner";
 import PrivateRoute from "./PrivateRoute";
-import FoundationPage from "../pages/FoundationPage";
 import Home from "../pages/Home";
-import Login from "../pages/Login";
 import NotFound from "../pages/NotFound";
-import Register from "../pages/Register";
+
+const page = (load) => async () => ({ Component: (await load()).default });
+const productInfo = page(() => import("../pages/ProductInfo"));
 
 const router = createBrowserRouter([
   {
     path: "/",
     element: <MainLayout />,
     errorElement: <NotFound />,
+    hydrateFallbackElement: <LoadingSpinner />,
     children: [
       {
         index: true,
@@ -26,28 +22,33 @@ const router = createBrowserRouter([
       },
       {
         path: "pets",
-        element: <AllPets />,
+        lazy: page(() => import("../pages/AllPets")),
       },
+      { path: "for-shelters", lazy: page(() => import("../pages/ShelterPricing")) },
+      { path: "services", lazy: page(() => import("../marketplace/Marketplace")) },
+      { path: "community", lazy: page(() => import("../marketplace/CommunityReports")) },
+      { path: "help", lazy: productInfo },
+      { path: "privacy", lazy: productInfo },
+      { path: "terms", lazy: productInfo },
+      { path: "shelter/:id", lazy: page(() => import("../pages/PublicShelter")) },
       {
         path: "pets/:id",
-        element: (
-          <PrivateRoute>
-            <PetDetails />
-          </PrivateRoute>
-        ),
+        lazy: page(() => import("../pages/PetDetails")),
       },
       {
         path: "login",
-        element: <Login />,
+        lazy: page(() => import("../pages/Login")),
       },
       {
         path: "register",
-        element: <Register />,
+        lazy: page(() => import("../pages/Register")),
       },
     ],
   },
   {
     path: "/dashboard",
+    errorElement: <NotFound />,
+    hydrateFallbackElement: <LoadingSpinner />,
     element: (
       <PrivateRoute>
         <DashboardLayout />
@@ -56,23 +57,28 @@ const router = createBrowserRouter([
     children: [
       {
         index: true,
-        element: <FoundationPage title="Dashboard" compact />,
+        lazy: page(() => import("../pages/DashboardHome")),
       },
+      { path: "workspace", lazy: page(() => import("../pages/ShelterDashboard")) },
+      { path: "team", lazy: page(() => import("../pages/ShelterTeam")) },
+      { path: "care-pack/:id", lazy: page(() => import("../pages/AdoptionCarePack")) },
+      { path: "notifications", lazy: page(() => import("../adoption/Notifications")) },
+      { path: "marketplace", lazy: page(() => import("../marketplace/MarketplaceDashboard")) },
       {
         path: "my-requests",
-        element: <MyRequests />,
+        lazy: page(() => import("../pages/MyRequests")),
       },
       {
         path: "add-pet",
-        element: <AddPet />,
+        lazy: page(() => import("../pages/AddPet")),
       },
       {
         path: "my-listings",
-        element: <MyListings />,
+        lazy: page(() => import("../pages/MyListings")),
       },
       {
         path: "wishlist",
-        element: <Wishlist />,
+        lazy: page(() => import("../pages/Wishlist")),
       },
     ],
   },
