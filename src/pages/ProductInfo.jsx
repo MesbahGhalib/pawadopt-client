@@ -15,6 +15,7 @@ const content = {
     items: [
       ["Adoption applications", "The shelter or listing owner handling your application can see your answers and contact information. Staff notes stay in the team's workspace."],
       ["Service requests", "Your account email is shared with the provider when you send a request. The public service catalog does not display customer emails."],
+      ["AI assistant", "When you send a question, PawAdopt sends it and recent chat messages to Google Gemini. Google may use free-tier requests to improve its products. Leave out passwords, personal contact details and private application information. Start a new chat to clear the conversation from this page."],
       ["Community reports", "Approved report details are public. Tips and their senders' email addresses are shown to the report owner. Keep home addresses and private contact details out of public descriptions."],
     ],
   },
