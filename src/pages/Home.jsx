@@ -10,15 +10,21 @@ import {
   Search,
   ShieldCheck,
   Stethoscope,
+  X,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import axiosPublic from "../api/axiosPublic";
 import LoadingSpinner from "../components/LoadingSpinner";
 import PetCard from "../components/PetCard";
 import SectionHeader from "../components/SectionHeader";
+import ModalFrame from "../components/ModalFrame";
+
+const Cal = lazy(() => import("@calcom/embed-react"));
+const meetingEvent = "mesbah-ghalib-5tvod5/15min";
 
 const Home = () => {
+  const [bookingOpen, setBookingOpen] = useState(false);
   const [featuredPets, setFeaturedPets] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -77,7 +83,11 @@ const Home = () => {
               Browse adoptable pets in Bangladesh, apply to adopt, and track your application in one place.
             </p>
 
-            <div className="mt-8 flex flex-col gap-4 sm:flex-row">
+            <div className="mt-8 flex flex-col gap-4 sm:flex-row sm:flex-wrap">
+              <Button aria-haspopup="dialog" onPress={() => setBookingOpen(true)}
+                className="h-14 rounded-full bg-primary px-8 text-base font-black text-white shadow-soft">
+                <CalendarCheck className="h-5 w-5" aria-hidden="true" /> Book a meeting
+              </Button>
               <Button as={Link} to="/pets" className="h-14 rounded-full bg-secondary px-8 text-base font-black text-white shadow-soft">
                 Browse pets <ArrowRight className="h-5 w-5" />
               </Button>
@@ -93,6 +103,18 @@ const Home = () => {
 
           </div>
 
+          {bookingOpen && <ModalFrame label="Book a meeting" onClose={() => setBookingOpen(false)} width="max-w-5xl">
+            <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-outline bg-white px-4 py-2 dark:border-slate-700 dark:bg-slate-900">
+              <h2 className="font-heading text-lg font-bold">Book a meeting</h2>
+              <div className="flex items-center gap-2">
+                <a className="text-sm font-semibold underline" href={"https://cal.com/" + meetingEvent} target="_blank" rel="noopener noreferrer">Open on Cal.com</a>
+                <Button variant="light" aria-label="Close booking" onPress={() => setBookingOpen(false)}><X aria-hidden="true" size={20} /></Button>
+              </div>
+            </div>
+            <Suspense fallback={<p className="p-4" role="status">Loading calendar…</p>}>
+              <Cal namespace="pawadopt" calLink={meetingEvent} className="h-[min(72dvh,46rem)] w-full overflow-auto" />
+            </Suspense>
+          </ModalFrame>}
           <div className="relative">
             <div className="absolute -inset-3 rounded-[2rem] bg-primary/20 blur-2xl" />
             <div className="relative overflow-hidden rounded-[2rem] border-8 border-white bg-white shadow-soft dark:border-slate-900 dark:bg-slate-900">

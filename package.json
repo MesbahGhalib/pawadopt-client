@@ -12,6 +12,7 @@
     "test": "node --test"
   },
   "dependencies": {
+    "@calcom/embed-react": "^1.5.3",
     "@tanstack/react-query": "^5.108.7",
     "@vitejs/plugin-react": "^5.1.1",
     "axios": "^1.13.2",
