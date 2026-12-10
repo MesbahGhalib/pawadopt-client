@@ -1,5 +1,5 @@
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { Bell, ClipboardList, Heart, House, ListPlus, PawPrint, Store, Users } from "lucide-react";
+import { Bell, ClipboardList, Heart, House, ListPlus, PawPrint, Receipt, Store, Users } from "lucide-react";
 import Navbar from "../components/Navbar";
 import ScrollToTop from "../components/ScrollToTop";
 import { useQuery } from "@tanstack/react-query";
@@ -22,6 +22,7 @@ const DashboardLayout = () => {
     { name: unread ? "Notifications (" + unread + " unread)" : "Notifications", path: "/dashboard/notifications", icon: Bell },
     { name: "Pet Services", path: "/dashboard/marketplace", icon: Store },
     { name: "My Requests", path: "/dashboard/my-requests", icon: ClipboardList },
+    { name: "My Foster Expenses", path: "/dashboard/foster-expenses", icon: Receipt },
     { name: "Add Pet", path: "/dashboard/add-pet", icon: ListPlus },
     { name: "My Listings", path: "/dashboard/my-listings", icon: PawPrint },
     { name: "My Wishlist", path: "/dashboard/wishlist", icon: Heart },

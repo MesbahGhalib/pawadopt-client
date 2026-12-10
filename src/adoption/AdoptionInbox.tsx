@@ -8,6 +8,7 @@ import { applicationLabels } from "../utils/statusLabels";
 import { apiMessage } from "../marketplace/api";
 import { buttonClass, inputClass, secondaryClass } from "../marketplace/styles";
 import CarePackFields, { carePackInput, type CarePack, type CareTemplate } from "./CarePackFields";
+import AdoptionAgreement, { type Agreement } from "./AdoptionAgreement";
 
 const labels: Record<string, string> = applicationLabels;
 type Member = { uid: string; email: string };
@@ -18,6 +19,8 @@ type Application = {
   assignee?: Member | null;
   privateNotes?: { text: string; author: string; at: string }[];
   interview?: { at: string; location: string };
+  agreement?: Agreement;
+  meetingOffer?: { times: string[]; location: string };
   followUpAt?: string;
   rescheduleRequest?: { note: string };
   decisionReason?: string;
@@ -50,6 +53,8 @@ function ApplicationCard({ item, members, refresh, template, canSaveTemplate }: 
       {!!item.answers?.length && <dl className="space-y-2">{item.answers.map(({ label, answer }, index) =>
         <div key={index}><dt className="font-semibold">{label}</dt><dd className="break-words">{answer || "No answer"}</dd></div>)}</dl>}
       {item.interview && <p>Meet &amp; greet {readable(item.interview.at)} · {item.interview.location}</p>}
+      {item.meetingOffer && <p>Awaiting a choice for {item.meetingOffer.location} · {item.meetingOffer.times.map(readable).join(" / ")}</p>}
+      {item.agreement && <AdoptionAgreement agreement={item.agreement} id={item._id} refresh={refresh} />}
       {item.rescheduleRequest && <p role="status">Reschedule requested: {item.rescheduleRequest.note}</p>}
       {item.decisionReason && <p>Decision shared with adopter: {item.decisionReason}</p>}
       {item.followUpAt && <p>Follow-up scheduled for {readable(item.followUpAt)}</p>}
@@ -82,6 +87,19 @@ function ApplicationCard({ item, members, refresh, template, canSaveTemplate }: 
       </details>
       {isReviewing && <details>
         <summary className="cursor-pointer font-semibold">Schedule a meet &amp; greet</summary>
+        <form className="my-3 space-y-2" onSubmit={(event) => {
+          event.preventDefault();
+          const form = event.currentTarget;
+          const data = new FormData(form);
+          action.mutate({ type: "offer-meeting", data: { times: data.getAll("slot").map(utcTime), location: data.get("location") } },
+            { onSuccess: () => form.reset() });
+        }}>
+          <p>Offer three times and let the adopter book one.</p>
+          {[1, 2, 3].map((n) => <label className="grid gap-1" key={n}>Option {n} (Bangladesh time)
+            <input className={inputClass} type="datetime-local" name="slot" required /></label>)}
+          <label className="grid gap-1">Meeting location or link<input className={inputClass} name="location" maxLength={250} required /></label>
+          <button className={buttonClass} disabled={action.isPending}>{item.meetingOffer ? "Replace invitation" : "Invite adopter to book"}</button>
+        </form>
         <form className="my-2 space-y-2" onSubmit={(event) => {
           event.preventDefault();
           const data = new FormData(event.currentTarget);
@@ -109,7 +127,8 @@ function ApplicationCard({ item, members, refresh, template, canSaveTemplate }: 
           <summary className="cursor-pointer">Include a digital care pack</summary>
           <CarePackFields template={template} canSaveTemplate={canSaveTemplate} />
         </details>
-        <button className={buttonClass} disabled={action.isPending}>Complete adoption</button>
+        {item.agreement && !item.agreement.acceptedAt && <p>The adopter needs to accept the agreement before handover.</p>}
+        <button className={buttonClass} disabled={action.isPending || Boolean(item.agreement && !item.agreement.acceptedAt)}>Complete adoption</button>
       </form>}
       {item.status === "adopted" && <section className="space-y-2">
         {item.carePack && <>

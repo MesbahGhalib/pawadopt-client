@@ -4,11 +4,13 @@ import axiosSecure from "../api/axiosSecure";
 import useAuth from "../hooks/useAuth";
 import { apiMessage } from "../marketplace/api";
 import { buttonClass, inputClass, secondaryClass } from "../marketplace/styles";
+import { TeamExpenses } from "./FosterExpenses";
 
 type Home = { _id: string; caregiver: string; available: boolean; notes: string };
 type Placement = {
   _id: string; petId: string; pet: string; caregiver: string; active: boolean; startedAt: string; endedAt?: string;
   vaccineDue?: string; vetVisit?: string; caregiverUpdate?: string; careUpdatedAt?: string;
+  caregiverEmail?: string;
 };
 type Pet = { _id: string; petName: string };
 
@@ -103,6 +105,15 @@ export default function ShelterTools({ workspaceId, openFoster = false }: { work
           {item.caregiverUpdate && <p className="whitespace-pre-wrap break-words">Caregiver update · {item.caregiverUpdate}</p>}
           {item.active && foster.data?.pro && <details>
             <summary className="cursor-pointer font-semibold">Update foster care</summary>
+            <form className="my-2 space-y-2" onSubmit={(event) => {
+              event.preventDefault();
+              mutation.mutate({ route: "/placements/" + item._id + "/expense-contact", method: "patch",
+                data: { email: new FormData(event.currentTarget).get("email") } });
+            }}>
+              <label className="grid gap-1">Caregiver account email for expense claims<input name="email" type="email" className={inputClass} defaultValue={item.caregiverEmail} /></label>
+              <p>The caregiver can submit receipts in My Foster Expenses using this verified email. Clear the field to remove access.</p>
+              <button className={secondaryClass} disabled={mutation.isPending}>Save expense access</button>
+            </form>
             <form key={item.careUpdatedAt} className="my-2 space-y-2" onSubmit={(event) => {
               event.preventDefault();
               mutation.mutate({ route: "/placements/" + item._id + "/care", method: "patch",
@@ -118,6 +129,7 @@ export default function ShelterTools({ workspaceId, openFoster = false }: { work
             route: "/placements/" + item._id + "/end", method: "patch",
           })}>End placement</button>}
         </li>)}</ul>
+        {foster.data && <TeamExpenses workspaceId={workspaceId} pro={foster.data.pro} />}
       </>}
     </section>
   );

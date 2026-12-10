@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import axiosSecure from "../api/axiosSecure";
 import useAuth from "../hooks/useAuth";
 import { secondaryClass } from "../marketplace/styles";
+import { AlertSubscriptions } from "./SimilarPetAlerts";
 
 type Notice = { _id: string; title: string; message: string; path: string; deliverAt: string; readAt?: string };
 export default function Notifications() {
@@ -19,6 +20,7 @@ export default function Notifications() {
   });
   return <section className="space-y-4">
     <h1 className="font-heading text-3xl font-extrabold">Notifications</h1>
+    {user?.emailVerified && <AlertSubscriptions />}
     {!user?.emailVerified && <Link className="underline" to="/dashboard/workspace?verify=1" state={{ from: { pathname: "/dashboard/notifications" } }}>Verify your email</Link>}
     {user?.emailVerified && notices.isPending && <p role="status">Loading notifications…</p>}
     {notices.error && <p role="alert">Could not load notifications.</p>}

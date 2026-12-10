@@ -25,6 +25,7 @@ import useAuth from "../hooks/useAuth";
 import LoadingSpinner from "../components/LoadingSpinner";
 import { dhakaTomorrow } from "../utils/dhakaDate";
 import { petStatus } from "../utils/statusLabels";
+import { FollowSimilarPets } from "../adoption/SimilarPetAlerts";
 
 
 const Detail = ({ icon: Icon, label, value }) => (
@@ -396,6 +397,7 @@ const PetDetails = () => {
                 if (error.name !== "AbortError") toast.error("Could not share the link. You can copy it from your address bar.");
               }
             }}>Share pet profile</Button>
+            {isUnavailable && !isOwner && pet.location && pet.species && <FollowSimilarPets pet={pet} />}
             {petStatus(pet.status) === "available" && <div className="mt-3">
               <WhatsAppShare name={pet.petName} path={"/pets/" + encodeURIComponent(id)} />
             </div>}

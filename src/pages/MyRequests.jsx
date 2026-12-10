@@ -9,6 +9,7 @@ import { ApplicationStatusBadge } from "../components/Badge";
 import { primaryCardAction, secondaryCardAction } from "../components/cardActions";
 import { applicationLabels } from "../utils/statusLabels";
 import AdoptionCheckIns from "../adoption/AdoptionCheckIns";
+import AdoptionAgreement from "../adoption/AdoptionAgreement";
 
 const stages = {
   pending: "The shelter will review your application.",
@@ -24,6 +25,11 @@ const dhakaTime = (value) => new Date(value).toLocaleString("en-GB", { timeZone:
 
 function Application({ item, active, open, onCancel, refresh }) {
   const [formOpen, setFormOpen] = useState(false);
+  const booking = useMutation({
+    mutationFn: (at) => axiosSecure.post("/adoption-requests/" + item._id + "/book-meeting", { version: item.meetingOffer.version, at }),
+    onSuccess: refresh,
+    onError: refresh,
+  });
   const schedule = useMutation({
     mutationFn: (note) => axiosSecure.post("/adoption-requests/" + item._id + "/reschedule", { note }),
     onSuccess: async () => { setFormOpen(false); await refresh(); },
@@ -56,6 +62,21 @@ function Application({ item, active, open, onCancel, refresh }) {
       {item.ownerEmail && ["interview", "approved"].includes(item.status) && <a className={secondaryCardAction} href={"mailto:" + encodeURIComponent(item.ownerEmail)}>Contact shelter</a>}
       {ongoing && <button className={secondaryCardAction} onClick={() => onCancel(item)}>Withdraw application</button>}
     </div>
+    {item.meetingOffer && <form key={item.meetingOffer.version} className="space-y-2" onSubmit={(event) => {
+      event.preventDefault();
+      booking.mutate(new FormData(event.currentTarget).get("at"));
+    }}>
+      <fieldset className="space-y-2"><legend className="font-semibold">Choose a meet &amp; greet time</legend>
+        <p>{item.meetingOffer.location}</p>
+        {item.meetingOffer.times.map((at) => <label key={at} className="block"><input name="at" type="radio" value={at}
+          disabled={Date.parse(at) <= Date.now()} required /> {dhakaTime(at)}</label>)}
+      </fieldset>
+      {item.meetingOffer.times.some((at) => Date.parse(at) > Date.now())
+        ? <button className={primaryCardAction} disabled={booking.isPending}>Confirm meeting time</button>
+        : <p>These times have passed. Contact the shelter for a new invitation.</p>}
+      {booking.error && <p role="alert">{booking.error.response?.data?.message || "Could not confirm this time."}</p>}
+    </form>}
+    {item.agreement && <AdoptionAgreement agreement={item.agreement} id={item._id} canAccept={item.status === "approved"} refresh={refresh} />}
     {item.status === "adopted" && <AdoptionCheckIns item={item} refresh={refresh} />}
     {formOpen && <form className="space-y-2" onSubmit={(event) => {
       event.preventDefault();

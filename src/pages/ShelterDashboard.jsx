@@ -132,6 +132,20 @@ export default function ShelterDashboard() {
             <label className="block font-semibold">বাংলা পরিচিতি (ঐচ্ছিক)<textarea className={field} name="descriptionBn" defaultValue={workspace?.descriptionBn} maxLength={500} rows={3} /></label>
             <Button type="submit" className={primary} isLoading={busy === "save"} isDisabled={Boolean(busy)}>{workspace ? "Save profile" : "Create workspace"}</Button>
           </form>}
+          {workspace && tab === "settings" && <form key={workspace.agreementTemplate?.version || "no-agreement"} className="space-y-3" onSubmit={(event) => {
+            event.preventDefault();
+            const text = new FormData(event.currentTarget).get("text");
+            run("agreement", async () => {
+              await shelterRequest("/agreement-template", { method: "put", data: { text } });
+              await load();
+              setNotice("Agreement settings saved.");
+            });
+          }}>
+            <label className="block font-semibold">Adoption agreement<textarea className={field} name="text" rows={6} maxLength={8000}
+              defaultValue={workspace.agreementTemplate?.text || ""} /></label>
+            <p>Each newly approved adopter receives a copy of these terms to accept before handover. Leave blank to turn this off for future approvals.</p>
+            <Button type="submit" className={primary} isDisabled={Boolean(busy)}>Save agreement</Button>
+          </form>}
           {workspace && tab !== "settings" && (
             <section className="space-y-4 rounded-2xl border border-outline p-5 dark:border-slate-700">
               <h2 className="text-xl font-bold">{workspace.pro ? "Shelter Pro" : "Shelter Starter"}</h2>

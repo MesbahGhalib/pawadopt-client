@@ -63,6 +63,7 @@ const router = createBrowserRouter([
       { path: "team", lazy: page(() => import("../pages/ShelterTeam")) },
       { path: "care-pack/:id", lazy: page(() => import("../pages/AdoptionCarePack")) },
       { path: "notifications", lazy: page(() => import("../adoption/Notifications")) },
+      { path: "foster-expenses", lazy: page(() => import("../adoption/FosterExpenses")) },
       { path: "marketplace", lazy: page(() => import("../marketplace/MarketplaceDashboard")) },
       {
         path: "my-requests",
