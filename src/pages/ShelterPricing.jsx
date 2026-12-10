@@ -9,7 +9,7 @@ const plans = [
     features: ["Shelter workspace", "Pet listings with bilingual WhatsApp sharing and similar-pet alerts", "Adoption request management and meet & greet booking", "Adoption agreements, digital care packs and post-adoption check-ins"],
   },
   {
-    name: "Pro", priceBdt: "≈ ৳2,368", priceUsd: "$19 USD", action: "Open Pro setup", icon: Layers3,
+    name: "Pro", priceBdt: "৳2,368", priceUsd: "$19 USD", action: "Open Pro setup", icon: Layers3,
     description: "Tailor your application process and track how your rescue is doing.",
     features: ["Everything in Starter", "Shareable English and Bengali shelter profile", "Custom adoption questions", "Response-time reports and CSV export", "Unanswered application alerts and daily summaries", "Foster care reminders and branded care pack templates", "Private foster receipts and reimbursement tracking"],
   },
